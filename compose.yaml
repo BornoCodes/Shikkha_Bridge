@@ -1,0 +1,72 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: shikkhabridge
+      MYSQL_USER: shikkha
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}
+    volumes: [database:/var/lib/mysql]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'mysql --user=shikkha --password="$$MYSQL_PASSWORD" --database=shikkhabridge -e ''SELECT 1'' >/dev/null 2>&1',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  ai:
+    build: ./ai
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_STUDY_MODEL: ${GEMINI_STUDY_MODEL:-gemini-2.5-flash}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_STUDY_MODEL: ${OPENAI_STUDY_MODEL:-gpt-4o-mini}
+      VIDEO_HOSTS: ${VIDEO_HOSTS:-}
+  api:
+    build:
+      context: .
+      target: api
+    depends_on:
+      db:
+        condition: service_healthy
+      ai:
+        condition: service_started
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      DB_SYNC: ${DB_SYNC:-true}
+      TRADING_SANDBOX: ${TRADING_SANDBOX:-false}
+      TRADING_PAYOUT_KEY: ${TRADING_PAYOUT_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      AI_URL: http://ai:8000
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
+      YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
+      YOUTUBE_TOKEN_KEY: ${YOUTUBE_TOKEN_KEY:-}
+      TRANSCRIPT_API_KEY: ${TRANSCRIPT_API_KEY:-}
+      TRANSCRIPT_API_STORAGE_KEY: ${TRANSCRIPT_API_STORAGE_KEY:-}
+      VIDEO_HOSTS: ${VIDEO_HOSTS:-}
+      BKASH_BASE_URL: ${BKASH_BASE_URL:-}
+      BKASH_APP_KEY: ${BKASH_APP_KEY:-}
+      BKASH_APP_SECRET: ${BKASH_APP_SECRET:-}
+      BKASH_USERNAME: ${BKASH_USERNAME:-}
+      BKASH_PASSWORD: ${BKASH_PASSWORD:-}
+      BKASH_DISBURSEMENT_URL: ${BKASH_DISBURSEMENT_URL:-}
+      BKASH_DISBURSEMENT_TOKEN: ${BKASH_DISBURSEMENT_TOKEN:-}
+      SSLCOMMERZ_STORE_ID: ${SSLCOMMERZ_STORE_ID:-}
+      SSLCOMMERZ_STORE_PASSWD: ${SSLCOMMERZ_STORE_PASSWD:-}
+      SSLCOMMERZ_SANDBOX: ${SSLCOMMERZ_SANDBOX:-true}
+    volumes: [uploads:/app/uploads]
+  web:
+    build:
+      context: .
+      target: web
+    depends_on: [api]
+    ports: ["${WEB_PORT:-3000}:80"]
+volumes:
+  database:
+  uploads:

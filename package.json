@@ -1,0 +1,40 @@
+{
+  "name": "shikkhabridge",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "api:build": "tsc -p server/tsconfig.json",
+    "api": "node server/build/main.js",
+    "api:local": "node server/local-dev-api.mjs"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "lucide-react": "^0.468.0",
+    "tailwindcss": "^4",
+    "@tailwindcss/vite": "^4",
+    "docx": "^9",
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
+    "@nestjs/typeorm": "^11",
+    "@nestjs/jwt": "^11",
+    "bcrypt": "^6",
+    "typeorm": "^0.3",
+    "mysql2": "^3",
+    "reflect-metadata": "^0.2",
+    "rxjs": "^7"
+  },
+  "devDependencies": {
+    "vite": "^6",
+    "@vitejs/plugin-react": "^4",
+    "typescript": "^5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/node": "^22",
+    "@types/bcrypt": "^5",
+    "playwright": "^1"
+  }
+}

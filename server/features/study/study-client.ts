@@ -31,6 +31,11 @@ export async function studyRequest(
         : "Check the study material.",
     );
   }
+  if (action === "flashcards" && [502, 503].includes(response.status)) {
+    const error = await response.json().catch(() => ({}));
+    if (typeof error.detail === "string")
+      throw new ServiceUnavailableException(error.detail);
+  }
   if (action === "transcribe" && response.status === 503) {
     const error = await response.json().catch(() => ({}));
     if (error.detail === "Connect an OpenAI API key to generate transcripts.")

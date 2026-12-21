@@ -11,6 +11,14 @@ async function main() {
     bodyParser: false,
   });
   app.enableShutdownHooks();
+  app.use("/api/trading", (_req: unknown, res: { setHeader: (name: string, value: string) => void }, next: () => void) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    next();
+  });
+  app.use("/api/trading", (_req: unknown, res: { setHeader: (name: string, value: string) => void }, next: () => void) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    next();
+  });
   app.useBodyParser("json", { limit: "1400kb" });
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase(),
     password = process.env.ADMIN_PASSWORD;

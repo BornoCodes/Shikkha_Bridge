@@ -7,6 +7,12 @@ import {
 } from "typeorm";
 
 @Entity()
+export class TranscriptApiSetting {
+  @PrimaryColumn({ length: 40 }) id!: string;
+  @Column("text") encryptedKey!: string;
+}
+
+@Entity()
 export class Course {
   @PrimaryGeneratedColumn("uuid") id!: string;
   @Column("json") data!: Record<string, any>;
@@ -57,5 +63,6 @@ export class SegmentMaterials {
   @Column("datetime", { nullable: true }) leaseUntil!: Date | null;
   @Column("mediumtext", { nullable: true }) transcript!: string | null;
   @Column("json", { nullable: true }) notes!: string[] | null;
+  @Column("text", { nullable: true }) summary!: string | null;
   @Column("json", { nullable: true }) quiz!: PreparedQuestion[] | null;
 }

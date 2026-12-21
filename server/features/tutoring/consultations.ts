@@ -34,6 +34,7 @@ export class Consultations {
           id: slot.id,
           tutor,
           topic: slot.topic,
+          price: slot.price,
           starts: slot.starts,
           ends: slot.ends,
           mine,
@@ -48,6 +49,9 @@ export class Consultations {
     const topic = str(input.topic, 120);
     const starts = new Date(str(input.starts, 32));
     const minutes = Number(input.minutes);
+    const price = input.price === undefined ? 0 : input.price;
+    if (typeof price !== "number" || !Number.isSafeInteger(price) || price < 0 || price > 10000000)
+      throw new BadRequestException("Choose a consultation price of ৳0 to ৳100,000.");
     if (
       !Number.isFinite(starts.getTime()) ||
       starts.getTime() < Date.now() ||
@@ -76,6 +80,7 @@ export class Consultations {
       const saved = await repo.save({
         tutor: account.id,
         topic,
+        price,
         starts,
         ends,
         student: null,
@@ -91,7 +96,7 @@ export class Consultations {
       .createQueryBuilder()
       .update()
       .set({ student: account.id })
-      .where("id = :id AND student IS NULL AND starts > CURRENT_TIMESTAMP(3)", {
+      .where("id = :id AND student IS NULL AND price = 0 AND starts > CURRENT_TIMESTAMP(3)", {
         id,
       })
       .execute();

@@ -29,6 +29,7 @@ export class WorkspaceService {
       "summaries",
       "assignmentDrafts",
       "videoCompletions",
+      "lessonPositions",
     ];
     const values: Record<string, any> = {};
     for (const key of arrays) {

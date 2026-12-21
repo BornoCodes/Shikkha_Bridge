@@ -10,6 +10,7 @@ import {
   YouTubeConnection,
   YouTubeAuthorization,
   SegmentMaterials,
+  TranscriptApiSetting,
 } from "./features/lessons/lessons.model";
 import { Report } from "./features/moderation/moderation.model";
 import {
@@ -24,6 +25,14 @@ import { MarketplaceModule } from "./features/marketplace/marketplace.module";
 import { TutoringModule } from "./features/tutoring/tutoring.module";
 import { StudyModule } from "./features/study/study.module";
 import { ModerationModule } from "./features/moderation/moderation.module";
+import { TradingModule } from "./features/trading/trading.module";
+import { tradingEntities } from "./features/trading/trading.model";
+import { FlashcardsModule } from "./features/flashcards/flashcards.module";
+import { AcademicsModule } from "./features/academics/academics.module";
+import { LearningModule } from "./features/learning/learning.module";
+import { learningEntities } from "./features/learning/learning.model";
+import { AcademicReminder, AcademicTask, StudyPlan, StudySession } from "./features/academics/academics.model";
+import { Flashcard, FlashcardCollection } from "./features/flashcards/flashcard.model";
 
 @Module({
   imports: [
@@ -50,6 +59,15 @@ import { ModerationModule } from "./features/moderation/moderation.module";
         YouTubeAuthorization,
         YouTubeConnection,
         SegmentMaterials,
+        TranscriptApiSetting,
+        ...tradingEntities,
+        Flashcard,
+        FlashcardCollection,
+        StudyPlan,
+        StudySession,
+        AcademicTask,
+        AcademicReminder,
+        ...learningEntities,
       ],
       synchronize: process.env.DB_SYNC === "true",
     }),
@@ -60,6 +78,10 @@ import { ModerationModule } from "./features/moderation/moderation.module";
     TutoringModule,
     StudyModule,
     ModerationModule,
+    TradingModule,
+    FlashcardsModule,
+    AcademicsModule,
+    LearningModule,
   ],
   controllers: [HealthController],
 })

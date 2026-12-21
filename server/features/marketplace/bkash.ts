@@ -71,14 +71,14 @@ export class Bkash {
       );
     return { Authorization: String(result.id_token), "X-APP-Key": config.key };
   }
-  async create(id: string, invoice: string, amount: number, payer: string) {
+  async create(id: string, invoice: string, amount: number, payer: string, flow: "market" | "trading" = "market") {
     const { origin } = this.configuration();
     const result = await this.request(
       "/tokenized/checkout/create",
       {
         mode: "0011",
         payerReference: payer,
-        callbackURL: new URL("/api/market/callback/" + id, origin).href,
+        callbackURL: new URL("/api/" + flow + "/callback/" + id, origin).href,
         amount: amount.toFixed(2),
         currency: "BDT",
         intent: "sale",

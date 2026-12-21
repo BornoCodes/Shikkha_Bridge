@@ -11,6 +11,7 @@ import {
 import { AuthService } from "../accounts/accounts.service";
 import { YouTubeCaptions } from "./youtube-captions";
 import { LessonMaterials } from "./lesson-materials";
+import { TranscriptApi } from "./transcript-api";
 
 @Controller("api")
 export class YouTubeController {
@@ -18,12 +19,16 @@ export class YouTubeController {
     private readonly authService: AuthService,
     private readonly youtube: YouTubeCaptions,
     private readonly materials: LessonMaterials,
+    private readonly transcriptApi: TranscriptApi,
   ) {}
   @Get("youtube/connection")
   @Header("Cache-Control", "no-store")
   async youtubeConnection(@Headers("authorization") auth?: string) {
     const account = await this.authService.auth(auth, "teacher");
-    return this.youtube.status(account.id);
+    return {
+      ...(await this.youtube.status(account.id)),
+      transcriptApiConfigured: await this.transcriptApi.configured(),
+    };
   }
 
   @Post("youtube/connect")

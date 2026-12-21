@@ -6,6 +6,7 @@ export class ConsultationSlot {
   @Column() tutor!: string;
   @Column({ nullable: true, type: "varchar" }) student!: string | null;
   @Column() topic!: string;
+  @Column("int", { default: 0 }) price!: number;
   @Column("datetime", { precision: 3 }) starts!: Date;
   @Column("datetime", { precision: 3 }) ends!: Date;
   // These historical columns preserve the existing booking schema during upgrades.

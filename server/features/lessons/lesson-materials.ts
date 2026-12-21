@@ -8,10 +8,11 @@ import {
 } from "@nestjs/common";
 import { InjectDataSource } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
-import { DataSource, EntityManager, In, LessThan } from "typeorm";
+import { DataSource, EntityManager, In, IsNull, LessThan } from "typeorm";
 import { Course, PreparedQuestion, SegmentMaterials } from "./lessons.model";
 import { studyRequest } from "../study/study-client";
 import { CaptionUnavailable, YouTubeCaptions } from "./youtube-captions";
+import { TranscriptApi } from "./transcript-api";
 import { playbackSegment } from "./youtube";
 
 function validQuestion(value: unknown): value is PreparedQuestion {
@@ -44,9 +45,18 @@ export class LessonMaterials implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly captions: YouTubeCaptions,
+    private readonly transcriptApi: TranscriptApi,
   ) {}
 
-  onModuleInit() {
+  async onModuleInit() {
+    // The new summary identifies current packs. Older packs can be rebuilt
+    // from already stored captions without another provider request.
+    await this.db
+      .getRepository(SegmentMaterials)
+      .update(
+        { status: "ready", summary: IsNull() },
+        { status: "queued", message: null },
+      );
     this.schedule();
   }
   onModuleDestroy() {
@@ -87,6 +97,7 @@ export class LessonMaterials implements OnModuleInit, OnModuleDestroy {
       leaseUntil: null,
       transcript: null,
       notes: null,
+      summary: null,
       quiz: null,
     };
     if (force) await repo.upsert(values, ["id"]);
@@ -186,6 +197,9 @@ export class LessonMaterials implements OnModuleInit, OnModuleDestroy {
             transcript:
               segment.transcript || (!teacherView && job.transcript) || "",
             preparation: job.status,
+            ...(job.status === "ready" && job.quiz
+              ? { quizAvailable: job.quiz.length > 0 }
+              : {}),
             ...(teacherView && job.message
               ? { preparationMessage: job.message }
               : {}),
@@ -216,12 +230,22 @@ export class LessonMaterials implements OnModuleInit, OnModuleDestroy {
       end?: number;
     },
   ): Promise<string> {
+    let missing: CaptionUnavailable;
     try {
       return await this.captions.captionText(teacher, video);
     } catch (error) {
-      if (!(error instanceof CaptionUnavailable) || !video.audioSource)
-        throw error;
+      if (!(error instanceof CaptionUnavailable)) throw error;
+      missing = error;
     }
+    if (await this.transcriptApi.configured()) {
+      try {
+        return await this.transcriptApi.captionText(video);
+      } catch (error) {
+        if (!(error instanceof CaptionUnavailable)) throw error;
+        missing = error;
+      }
+    }
+    if (!video.audioSource) throw missing;
 
     try {
       const result = await studyRequest("transcribe", {
@@ -303,20 +327,31 @@ export class LessonMaterials implements OnModuleInit, OnModuleDestroy {
         { transcript },
       );
       if (!saved.affected) return;
-      const [notes, quiz] = await Promise.all([
-        studyRequest("notes", { transcript }),
-        studyRequest("quiz", { transcript }),
+      const input = { transcript, title: video.title };
+      const [notes, summary, quiz] = await Promise.all([
+        studyRequest("notes", input),
+        studyRequest("summary", input),
+        studyRequest("quiz", input),
       ]);
       if (
         !Array.isArray(notes) ||
         !notes.length ||
         notes.some((note) => typeof note !== "string") ||
+        typeof summary !== "string" ||
+        !summary.trim() ||
         !Array.isArray(quiz) ||
-        quiz.length !== 4 ||
+        ![0, 4].includes(quiz.length) ||
         !quiz.every(validQuestion)
       )
         throw new Error("Study materials were incomplete.");
-      await finish({ status: "ready", transcript, notes, quiz, message: null });
+      await finish({
+        status: "ready",
+        transcript,
+        notes,
+        summary,
+        quiz,
+        message: null,
+      });
     } catch (error) {
       await finish(
         error instanceof CaptionUnavailable

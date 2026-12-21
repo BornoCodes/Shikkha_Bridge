@@ -16,32 +16,49 @@ export class StudyService {
     private readonly lessons: LessonsService,
   ) {}
   async study(action: string, input: Record<string, unknown>) {
-    if (!["notes", "quiz", "assignment", "exam"].includes(action))
+    if (!["notes", "summary", "assignment", "exam"].includes(action))
       throw new NotFoundException();
     const provided = str(input.transcript, 60000, false);
     const id = str(input.lessonId, 40, false);
     const index = Number(input.segment);
     let transcript = provided;
+    let title = str(input.title, 160, false);
     if (id) {
       const course = await this.db.getRepository(Course).findOneBy({ id });
       if (course?.removed)
         throw new NotFoundException("This lesson is no longer available.");
       // Bundled demo lessons have local IDs and send their transcripts directly.
       if (course) {
-        const materials = await this.materials.ready(id, index);
-        if (action === "notes" && materials?.notes) return materials.notes;
-        if (action === "quiz" && materials?.quiz) return materials.quiz;
-        transcript = (await this.lessons.transcript(id, index)).text;
+        if (action === "assignment") {
+          title = course.data.title;
+          const segments: unknown[] = course.data.segments;
+          const sources = await Promise.all(
+            segments.map((_, segment) => this.lessons.transcript(id, segment)),
+          );
+          const limit = Math.floor(60000 / sources.length) - 1;
+          transcript = sources
+            .map(({ text }) => text.slice(0, limit))
+            .join("\n");
+        } else {
+          const materials = await this.materials.ready(id, index);
+          if (action === "notes" && materials?.notes) return materials.notes;
+          if (action === "summary" && materials?.summary)
+            return { text: materials.summary };
+          transcript = (await this.lessons.transcript(id, index)).text;
+          title = course.data.segments[index].title;
+        }
       } else if (!provided) {
         throw new NotFoundException("Lesson segment does not exist.");
       }
     }
-    return studyRequest(action, {
+    const result = await studyRequest(action, {
       transcript,
+      title,
       minutes: Number(input.minutes) || 30,
       performance: Array.isArray(input.performance)
         ? input.performance.slice(0, 100)
         : [],
     });
+    return action === "summary" ? { text: result } : result;
   }
 }

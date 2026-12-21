@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 class StudyInput(BaseModel):
     transcript: str = Field(default="", max_length=60000)
+    title: str = Field(default="", max_length=160)
     video: str = Field(default="", max_length=1000)
     start: int = Field(default=0, ge=0)
     end: int | None = Field(default=None, gt=0)

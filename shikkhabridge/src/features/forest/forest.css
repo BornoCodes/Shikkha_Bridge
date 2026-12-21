@@ -1,0 +1,135 @@
+.forest .learn-metrics dd svg {
+  display: inline-block;
+  color: #466745;
+  vertical-align: middle;
+}
+.forest-scroll {
+  overflow-x: auto;
+  padding: 0.65rem;
+  border: 2px dashed #97794d;
+  border-radius: 1.05rem;
+  background: #efe6cc;
+}
+.forest-land {
+  display: flex;
+  min-width: 100%;
+}
+.forest-area {
+  position: relative;
+  flex: 1 0 0;
+  min-width: min(630px, 78vw);
+  height: clamp(305px, 42vw, 480px);
+  isolation: isolate;
+}
+.forest-landscape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.forest-welcome {
+  position: absolute;
+  z-index: 1;
+  left: 7%;
+  top: 12%;
+  width: 64%;
+  color: #284735;
+}
+.forest-welcome p {
+  margin-top: 0.3rem;
+}
+.forest-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.forest-tree {
+  position: absolute;
+  width: clamp(64px, 13vw, 170px);
+  height: auto;
+  background: none;
+  border: 0;
+  padding: 0;
+  transform: translate(-50%, -90%);
+  cursor: pointer;
+}
+.forest-tree[aria-pressed="true"] {
+  filter: drop-shadow(0 2px 4px #765c2a);
+}
+.forest-tree:focus-visible {
+  outline: 2px solid #405e46;
+  outline-offset: 0;
+  border-radius: 22% 22% 36% 36%;
+}
+.forest-tree-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.forest-details {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.forest-details svg {
+  max-width: 105px;
+}
+.forest-species {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 0.8rem;
+}
+.forest-specimen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid #d5cfac;
+  background: #f6f0df;
+  border-radius: 0.85rem;
+}
+.forest-specimen svg {
+  height: 95px;
+}
+.forest-specimen p {
+  flex: 1;
+}
+.forest-specimen .button {
+  justify-content: center;
+}
+.forest-history {
+  max-height: 290px;
+  overflow: auto;
+}
+.forest-planted .forest-tree-art {
+  animation: grow-forest 0.65s ease-out both;
+  transform-origin: 50% 90%;
+}
+@keyframes grow-forest {
+  0% {
+    transform: translateY(-14px) scale(0.55);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(0) scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forest-planted .forest-tree-art {
+    animation: none;
+  }
+}
+.forest-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1rem;
+}
+@media (max-width: 600px) {
+  .forest .learn-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

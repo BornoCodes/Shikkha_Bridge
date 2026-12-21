@@ -2,6 +2,7 @@ export type Slot = {
   id: string;
   tutor: string;
   topic: string;
+  price: number;
   starts: string;
   ends: string;
   mine: boolean;

@@ -1,4 +1,5 @@
 import { useLessonCatalogController } from "./useLessonCatalogController";
+import { useLearningData } from "../learning/learning-ui";
 import { Flag, Play } from "lucide-react";
 import type { Props } from "../../app/page-props";
 
@@ -14,6 +15,9 @@ export function LessonCatalog({
     change,
     notice,
   });
+  const ratings = useLearningData<
+    Record<string, { teacher: string; count: number; average: number }>
+  >(undefined, "/course-ratings").data;
   return (
     <div className="page-stack">
       <p>
@@ -29,6 +33,17 @@ export function LessonCatalog({
               {item.teacher} · {item.segments.length} segments · {item.minutes}{" "}
               min
             </p>
+            {ratings?.[item.id] && (
+              <button
+                className="text-link"
+                onClick={() =>
+                  navigate("tutor-reviews", ratings[item.id].teacher)
+                }
+              >
+                Tutor rating {ratings[item.id].average} / 5 (
+                {ratings[item.id].count})
+              </button>
+            )}
             <div className="controls">
               <button
                 className="button primary"

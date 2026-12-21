@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { Props } from "../../app/page-props";
 import type { dashboardMetrics } from "./dashboard.model";
+import { Recommended } from "../learning/LearningReview";
 import { segmentComplete } from "./workspace.model";
 
 const subjectIcons = {
@@ -76,6 +77,7 @@ export function StudentDashboard({
           </button>
         </div>
       </section>
+      {session?.role==="student"&&<Recommended token={session.token} navigate={navigate} compact />}
       <div className="dashboard-grid">
         <div className="left-stack">
           <section>
@@ -235,7 +237,7 @@ export function StudentDashboard({
               className="panel-link"
               onClick={() => navigate("checklist")}
             >
-              Open calendar <ArrowRight size={15} />
+              Open Academic Checklist <ArrowRight size={15} />
             </button>
           </section>
         </div>

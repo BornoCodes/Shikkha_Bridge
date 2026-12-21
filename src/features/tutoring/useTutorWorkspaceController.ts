@@ -1,11 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../shared/api";
+import { paisa } from "../trading/trading-ui";
+import type { Order } from "../trading/trading.model";
 import type { Slot, Directory } from "./tutoring.model";
 
 export function useTutorWorkspaceController({
   session,
+  navigate,
 }: {
   session: { token: string; role: string };
+  navigate: (page: string, id?: string) => void;
 }) {
   const [directory, setDirectory] = useState<Directory>({
     tutors: [],
@@ -62,6 +66,7 @@ export function useTutorWorkspaceController({
           topic: data.get("topic"),
           starts: new Date(String(data.get("starts"))).toISOString(),
           minutes: Number(data.get("minutes")),
+          price: paisa(data.get("price")) ?? 0,
         },
         session.token,
       );
@@ -72,8 +77,23 @@ export function useTutorWorkspaceController({
 
   const bookConsultation = (slot: Slot) =>
     act(async () => {
-      await api("/consultations/" + slot.id + "/book", {}, session.token);
+      await api(
+        (slot.price ? "/trading" : "") + "/consultations/" + slot.id + "/book",
+        {},
+        session.token,
+      );
       await load();
+    });
+
+  const directCheckout = (slot: Slot) =>
+    act(async () => {
+      const order = await api<Order>(
+        "/trading/wallet/orders",
+        { consultation: slot.id, nonce: crypto.randomUUID() },
+        session.token,
+      );
+      if (order.checkoutUrl) location.assign(order.checkoutUrl);
+      else navigate("wallet", order.id);
     });
 
   return {
@@ -86,5 +106,6 @@ export function useTutorWorkspaceController({
     open,
     offerConsultation,
     bookConsultation,
+    directCheckout,
   };
 }

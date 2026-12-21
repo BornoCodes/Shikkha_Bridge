@@ -6,12 +6,14 @@ export function YouTubePlayer({
   start = 0,
   end,
   onEnded,
+  onPosition,
 }: {
   id: string;
   title: string;
   start?: number;
   end?: number;
   onEnded: () => void;
+  onPosition?: (seconds: number) => void;
 }) {
   const { container, trackingUnavailable } = useYouTubePlayerController({
     id,
@@ -19,6 +21,7 @@ export function YouTubePlayer({
     start,
     end,
     onEnded,
+    onPosition,
   });
   return (
     <div>

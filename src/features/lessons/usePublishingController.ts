@@ -6,6 +6,12 @@ import type { Lesson } from "./lesson.model";
 
 const firstSegment = () => [{ key: id(), start: "0", end: "" }];
 
+type YouTubeStatus = {
+  configured: boolean;
+  connected: boolean;
+  transcriptApiConfigured?: boolean;
+};
+
 export function usePublishingController({
   session,
   notice,
@@ -29,10 +35,7 @@ export function usePublishingController({
   const [owned, setOwned] = useState<
     Pick<Lesson, "id" | "title" | "videoUrl" | "segments">[]
   >([]);
-  const [youtube, setYouTube] = useState<{
-    configured: boolean;
-    connected: boolean;
-  }>();
+  const [youtube, setYouTube] = useState<YouTubeStatus>();
   const [connecting, setConnecting] = useState(false);
   const [connectionNotice, setConnectionNotice] = useState("");
   const refresh = () =>
@@ -52,11 +55,7 @@ export function usePublishingController({
   useEffect(() => {
     if (session?.role !== "teacher" || !session.approved) return;
     void refresh().catch((error) => notice(String(error)));
-    void api<{ configured: boolean; connected: boolean }>(
-      "/youtube/connection",
-      undefined,
-      session.token,
-    )
+    void api<YouTubeStatus>("/youtube/connection", undefined, session.token)
       .then(setYouTube)
       .catch(() =>
         setConnectionNotice("Could not check YouTube connection status."),
@@ -83,7 +82,7 @@ export function usePublishingController({
     setConnecting(true);
     try {
       await api("/youtube/disconnect", {}, session.token);
-      setYouTube({ configured: true, connected: false });
+      setYouTube((current) => current && { ...current, connected: false });
       setConnectionNotice("YouTube disconnected from ShikkhaBridge.");
     } catch (error) {
       notice(String(error));

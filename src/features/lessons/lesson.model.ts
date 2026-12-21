@@ -23,6 +23,7 @@ export type Segment = {
   hasAudioSource?: boolean;
   preparation?: "queued" | "processing" | "ready" | "blocked" | "failed";
   preparationMessage?: string;
+  quizAvailable?: boolean;
   start?: number;
   end?: number;
   questions?: Question[];

@@ -1,8 +1,39 @@
 import { useFlashcardsController } from "./useFlashcardsController";
 import { ArrowRight, RotateCw } from "lucide-react";
+import { FlashcardCollections } from "../flashcards/FlashcardCollections";
 import type { Props } from "../../app/page-props";
 
-export function Flashcards({ state, catalog }: Props) {
+export function Flashcards({ state, catalog, session }: Props) {
+  return (
+    <div className="page-stack">
+      {session?.role === "student" ? (
+        <FlashcardCollections
+          key={session.token}
+          token={session.token}
+          lessons={catalog}
+        />
+      ) : (
+        <section className="panel">
+          <h2>AI flashcards</h2>
+          <p>
+            Sign in as a student to generate and save flashcard collections.
+          </p>
+        </section>
+      )}
+      <details className="panel">
+        <summary className="text-link cursor-pointer">
+          Review missed quiz questions
+        </summary>
+        <MissedQuestionCards state={state} catalog={catalog} />
+      </details>
+    </div>
+  );
+}
+
+function MissedQuestionCards({
+  state,
+  catalog,
+}: Pick<Props, "state" | "catalog">) {
   const { errors, index, setIndex, flipped, setFlipped, card } =
     useFlashcardsController({ state, catalog });
   if (!card)

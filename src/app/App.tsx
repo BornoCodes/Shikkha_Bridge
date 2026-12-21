@@ -17,6 +17,9 @@ import {
 import { Pages } from "./Pages";
 import { StudentDashboard } from "../features/workspace/StudentDashboard";
 import { StaffDashboard } from "../features/workspace/StaffDashboard";
+import { useLearningNotices } from "../features/learning/useLearningNotices";
+import { useAcademicReminders } from "../features/academics/useAcademicReminders";
+import { timeAndDate } from "../features/academics/academic.model";
 import { Account } from "../features/accounts/Account";
 import "../style.css";
 
@@ -61,6 +64,16 @@ export function App() {
     matches,
   } = useAppController();
   const { agenda } = metrics;
+  const deadlines = useAcademicReminders(
+    session?.role === "student" ? session.token : undefined,
+    overlay === "notifications",
+  );
+  const learningNotices = useLearningNotices(
+    session?.role === "student" ? session.token : undefined,
+    overlay === "notifications",
+    setToast,
+  );
+  const unread = deadlines.unread + learningNotices.unread;
   return (
     <div className="shell">
       {sidebar && (
@@ -138,10 +151,14 @@ export function App() {
               <button
                 className="icon-btn notify"
                 onClick={() => setOverlay("notifications")}
-                aria-label="Notifications"
+                aria-label={
+                  unread
+                    ? "Notifications (" + unread + " unread)"
+                    : "Notifications"
+                }
               >
                 <Bell size={20} />
-                <i />
+                {(unread > 0 || (!session && agenda.length > 0)) && <i />}
               </button>
             )}
             <span className="header-divider" />
@@ -177,11 +194,19 @@ export function App() {
                 <button
                   className="text-link"
                   onClick={() =>
-                    lesson ? navigate("lessons") : navigate("dashboard")
+                    lesson && ["lessons", "exam", "weak"].includes(route)
+                      ? navigate(route)
+                      : navigate("dashboard")
                   }
                 >
                   <ChevronLeft size={15} />
-                  {lesson ? "All lessons" : "Dashboard"}
+                  {lesson && route === "lessons"
+                    ? "All lessons"
+                    : lesson && route === "exam"
+                      ? "Exam Simulator"
+                      : lesson && route === "weak"
+                        ? "Weak Topics"
+                        : "Dashboard"}
                 </button>
                 <h1>
                   {catalog.find((item) => item.id === lesson)?.title ||
@@ -249,6 +274,74 @@ export function App() {
             {overlay === "notifications" && (
               <>
                 <h2>Notifications</h2>
+                {deadlines.reminders.length > 0 && (
+                  <>
+                    {deadlines.unread > 0 && (
+                      <button
+                        className="text-link"
+                        onClick={() => void deadlines.markRead()}
+                      >
+                        Mark reminders as read
+                      </button>
+                    )}
+                    {deadlines.reminders.map((reminder) => (
+                      <button
+                        className="event"
+                        key={reminder.id}
+                        onClick={() => {
+                          void deadlines.markRead(reminder.id);
+                          navigate("checklist");
+                        }}
+                      >
+                        <span>
+                          <b>{reminder.title}</b>
+                          <small>
+                            {reminder.subject} ·{" "}
+                            {reminder.stage === 0
+                              ? "Due-date reminder"
+                              : reminder.stage +
+                                (reminder.stage === 1
+                                  ? " day before deadline"
+                                  : " days before deadline")}
+                          </small>
+                          <small>
+                            Due {timeAndDate(reminder.dueAt, reminder.timezone)}
+                            {reminder.readAt ? "" : " · Unread"}
+                          </small>
+                        </span>
+                        <ChevronRight size={15} />
+                      </button>
+                    ))}
+                  </>
+                )}
+                {learningNotices.items.length > 0 && (
+                  <>
+                    {learningNotices.unread > 0 && (
+                      <button
+                        className="text-link"
+                        onClick={() => void learningNotices.read()}
+                      >
+                        Mark learning updates as read
+                      </button>
+                    )}
+                    {learningNotices.items.map((item) => (
+                      <button
+                        className="event"
+                        key={item.id}
+                        onClick={() => {
+                          void learningNotices.read(item.id);
+                          navigate(item.route);
+                        }}
+                      >
+                        <span>
+                          {item.message}
+                          {!item.read && <small>Unread</small>}
+                        </span>
+                        <ChevronRight size={15} />
+                      </button>
+                    ))}
+                  </>
+                )}
                 {agenda.map((event) => (
                   <button
                     className="event"
@@ -266,7 +359,11 @@ export function App() {
                     <ChevronRight size={15} />
                   </button>
                 ))}
-                {!agenda.length && <p>No upcoming activities.</p>}
+                {!agenda.length &&
+                  !deadlines.reminders.length &&
+                  !learningNotices.items.length && (
+                    <p>No upcoming activities or deadline reminders.</p>
+                  )}
               </>
             )}
             {overlay === "account" && (

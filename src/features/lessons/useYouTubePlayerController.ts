@@ -53,17 +53,21 @@ export function useYouTubePlayerController({
   start = 0,
   end,
   onEnded,
+  onPosition,
 }: {
   id: string;
   title: string;
   start?: number;
   end?: number;
   onEnded: () => void;
+  onPosition?: (seconds: number) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [trackingUnavailable, setTrackingUnavailable] = useState(false);
   const completed = useRef(onEnded);
   completed.current = onEnded;
+  const position = useRef(onPosition);
+  position.current = onPosition;
   useEffect(() => {
     const root = container.current;
     if (!root) return;
@@ -105,6 +109,7 @@ export function useYouTubePlayerController({
         target?.pauseVideo?.();
         finish();
       } else if (time >= start) {
+        position.current?.(time);
         correctedStart = false;
       } else if (!correctedStart) {
         correctedStart = true;

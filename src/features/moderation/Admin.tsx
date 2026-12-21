@@ -1,4 +1,5 @@
 import { useModerationController } from "./useModerationController";
+import { TranscriptApiSettings } from "./TranscriptApiSettings";
 import type { Props } from "../../app/page-props";
 
 export function Admin({ session, notice }: Props) {
@@ -22,6 +23,7 @@ export function Admin({ session, notice }: Props) {
           </article>
         ))}
       </div>
+      <TranscriptApiSettings key={session.token} token={session.token} />
       <section className="panel">
         <h2>Teacher approvals</h2>
         {info?.teachers.map((item) => (

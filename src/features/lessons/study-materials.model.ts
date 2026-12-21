@@ -1,4 +1,20 @@
 import type { Lesson, Question, Segment } from "./lesson.model";
+import { api } from "../../shared/api";
+
+export function generateAssignment(lesson: Lesson, token: string) {
+  return api<string[]>(
+    "/study/assignment",
+    {
+      lessonId: lesson.id,
+      title: lesson.title,
+      transcript: lesson.segments
+        .map((item) => item.transcript)
+        .join("\n")
+        .slice(0, 60000),
+    },
+    token,
+  );
+}
 
 export function videoTime(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");

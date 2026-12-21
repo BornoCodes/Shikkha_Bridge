@@ -60,7 +60,7 @@ export function dashboardMetrics(
             minute: "2-digit",
           }),
           color: "mint",
-          route: "checklist",
+          route: "planner",
         }))
         .slice(0, 3)
     : dates;

@@ -18,6 +18,8 @@ import {
 
 import { dashboardMetrics } from "../features/workspace/dashboard.model";
 
+const pagesWithDetail = new Set(["lessons","trade","wallet","my-sales","exam","weak","tutor-reviews"]);
+
 export function useAppController() {
   const [state, setState] = useState<State>(() => ({
     ...initial,
@@ -47,7 +49,7 @@ export function useAppController() {
   const permitted = new Set(visibleItems.map(([key]) => key));
   if (role === "student") studentTools.forEach((key) => permitted.add(key));
   const route = permitted.has(requestedRoute) ? requestedRoute : "dashboard";
-  const lesson = route === "lessons" ? requestedLesson : "";
+  const lesson = pagesWithDetail.has(route) ? requestedLesson : "";
   const routeTitle =
     visibleItems.find(([key]) => key === route)?.[1] ?? titles[route];
   const token = session?.token;
@@ -63,7 +65,7 @@ export function useAppController() {
   const navigate = (page: string, id?: string) => {
     const destination = permitted.has(page) ? page : "dashboard";
     location.hash =
-      destination + (destination === "lessons" && id ? "/" + id : "");
+      destination + (pagesWithDetail.has(destination) && id ? "/" + id : "");
     setSidebar(false);
     setOverlay("");
     setQuery("");

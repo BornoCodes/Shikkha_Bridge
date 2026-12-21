@@ -15,6 +15,7 @@ export type State = {
   flags: { kind: "notes" | "lessons"; id: string }[];
   watched: string[];
   videoCompletions?: Record<string, string>;
+  lessonPositions?: Record<string,{time:number;seconds:number;at:number}>;
   removed: string[];
   submissions: Record<string, string>;
   bookings: { teacher: string; slot: string }[];

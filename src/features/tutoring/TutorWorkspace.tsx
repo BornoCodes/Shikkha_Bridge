@@ -1,11 +1,15 @@
+import { useState } from "react";
+import { taka } from "../trading/trading-ui";
 import { useTutorChatController } from "./useTutorChatController";
 import { useTutorWorkspaceController } from "./useTutorWorkspaceController";
 import { ArrowLeft, ExternalLink, MessageCircle, Send } from "lucide-react";
 
 export function TutorWorkspace({
   session,
+  navigate,
 }: {
   session: { token: string; role: string } | null;
+  navigate: (page: string, id?: string) => void;
 }) {
   if (!session)
     return (
@@ -17,10 +21,17 @@ export function TutorWorkspace({
         </p>
       </section>
     );
-  return <Workspace session={session} />;
+  return <Workspace session={session} navigate={navigate} />;
 }
 
-function Workspace({ session }: { session: { token: string; role: string } }) {
+function Workspace({
+  session,
+  navigate,
+}: {
+  session: { token: string; role: string };
+  navigate: (page: string, id?: string) => void;
+}) {
+  const [paymentSlot, setPaymentSlot] = useState("");
   const {
     directory,
     slots,
@@ -31,7 +42,8 @@ function Workspace({ session }: { session: { token: string; role: string } }) {
     open,
     offerConsultation,
     bookConsultation,
-  } = useTutorWorkspaceController({ session });
+    directCheckout,
+  } = useTutorWorkspaceController({ session, navigate });
   if (room)
     return (
       <Chat
@@ -82,6 +94,7 @@ function Workspace({ session }: { session: { token: string; role: string } }) {
                 >
                   Message {tutor.name}
                 </button>
+                <button type="button" className="text-link" onClick={()=>navigate("tutor-reviews",tutor.id)}>Tutor ratings</button>
               </div>
             ))}
           </section>
@@ -109,6 +122,17 @@ function Workspace({ session }: { session: { token: string; role: string } }) {
                 ))}
               </select>
             </label>
+            <label>
+              Consultation price (৳)
+              <input
+                name="price"
+                type="number"
+                min="0"
+                max="100000"
+                step=".01"
+                defaultValue="0"
+              />
+            </label>
             <button className="button primary" disabled={busy}>
               Publish slot
             </button>
@@ -125,7 +149,8 @@ function Workspace({ session }: { session: { token: string; role: string } }) {
               <b>{slot.topic}</b>
               <small>
                 {slot.tutor} · {new Date(slot.starts).toLocaleString()} –{" "}
-                {new Date(slot.ends).toLocaleTimeString()}
+                {new Date(slot.ends).toLocaleTimeString()} ·{" "}
+                {slot.price ? taka(slot.price) : "Free"}
               </small>
             </span>
             {slot.mine && slot.booked ? (
@@ -137,13 +162,52 @@ function Workspace({ session }: { session: { token: string; role: string } }) {
                 Open chat
               </button>
             ) : !slot.mine && session.role === "student" ? (
-              <button
-                className="button outline"
-                disabled={busy}
-                onClick={() => bookConsultation(slot)}
-              >
-                Book slot
-              </button>
+              slot.price ? (
+                paymentSlot === slot.id ? (
+                  <div className="controls">
+                    <p>
+                      Consultation {taka(slot.price)} · Buyer platform fee ৳0.00
+                      · Total {taka(slot.price)}
+                    </p>
+                    <button
+                      className="button primary"
+                      disabled={busy}
+                      onClick={() => void bookConsultation(slot)}
+                    >
+                      Pay with wallet
+                    </button>
+                    <button
+                      className="button outline"
+                      disabled={busy}
+                      onClick={() => void directCheckout(slot)}
+                    >
+                      Direct checkout
+                    </button>
+                    <button
+                      className="text-link"
+                      onClick={() => setPaymentSlot("")}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className="button outline"
+                    disabled={busy}
+                    onClick={() => setPaymentSlot(slot.id)}
+                  >
+                    Review and book
+                  </button>
+                )
+              ) : (
+                <button
+                  className="button outline"
+                  disabled={busy}
+                  onClick={() => void bookConsultation(slot)}
+                >
+                  Book slot
+                </button>
+              )
             ) : (
               <span>Awaiting booking</span>
             )}

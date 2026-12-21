@@ -38,6 +38,11 @@ export function Publish({ page, session, navigate, notice }: Props) {
             start and end in seconds on the original video timeline.
           </p>
           <div className="controls">
+            {youtube?.transcriptApiConfigured && (
+              <p>
+                Automatic caption import is available for videos with captions.
+              </p>
+            )}
             {youtube?.connected ? (
               <>
                 <span>YouTube channel connected</span>
@@ -59,10 +64,10 @@ export function Publish({ page, session, navigate, notice }: Props) {
               >
                 Connect YouTube
               </button>
-            ) : youtube ? (
+            ) : youtube && !youtube.transcriptApiConfigured ? (
               <p>
-                Ask an administrator to configure Google OAuth to enable
-                automatic YouTube imports.
+                Ask an administrator to configure automatic YouTube caption
+                import.
               </p>
             ) : null}
           </div>

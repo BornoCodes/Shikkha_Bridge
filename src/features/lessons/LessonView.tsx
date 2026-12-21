@@ -4,22 +4,20 @@ import {
   BookOpen,
   Check,
   Clock3,
-  Download,
   LockKeyhole,
   Play,
 } from "lucide-react";
-import { downloadDoc } from "../../shared/download-doc";
 import type { Props } from "../../app/page-props";
 import type { Lesson } from "./lesson.model";
 import { videoTime } from "./study-materials.model";
-import { done, segmentComplete } from "../workspace/workspace.model";
+import { segmentComplete } from "../workspace/workspace.model";
 
 import { YouTubePlayer } from "./YouTubePlayer";
 export function LessonView({
   lesson,
+  navigate,
   state,
   change,
-  navigate,
   session,
   notice,
 }: Props & { lesson: Lesson }) {
@@ -32,7 +30,8 @@ export function LessonView({
     summary,
     questions,
     answers,
-    setAnswers,
+    chooseAnswer,
+    submitting,
     deadline,
     now,
     result,
@@ -49,13 +48,13 @@ export function LessonView({
     videoOnlyCompletion,
     transcribe,
     markWatched,
-    note,
+    savePosition,
+    showSummary,
     quiz,
-    assignment,
     selectSegment,
     submitQuiz,
     advanceSegment,
-  } = useLessonController({ lesson, state, change, navigate, session, notice });
+  } = useLessonController({ lesson, state, change, session, notice });
   return (
     <div className="page-stack">
       <p>
@@ -101,6 +100,7 @@ export function LessonView({
               start={videoStart}
               end={segment.end}
               onEnded={markWatched}
+              onPosition={savePosition}
             />
             {videoOnlyCompletion && position < unlocked && (
               <button
@@ -118,6 +118,10 @@ export function LessonView({
             preload="metadata"
             src={segment.video}
             onEnded={markWatched}
+            onTimeUpdate={(event) => {
+              if (!event.currentTarget.paused)
+                savePosition(event.currentTarget.currentTime);
+            }}
             onLoadedMetadata={(e) => {
               if (params.has("time"))
                 e.currentTarget.currentTime = Number(params.get("time")) || 0;
@@ -158,7 +162,7 @@ export function LessonView({
           <p>Play the segment to the end to continue.</p>
         )}
         {preparing && (
-          <p role="status">Preparing the transcript, notes, and quiz…</p>
+          <p role="status">Preparing the transcript, summary, and quiz…</p>
         )}
         {linkOnly && !preparing && (
           <p>
@@ -179,9 +183,9 @@ export function LessonView({
           <button
             className="button outline"
             disabled={linkOnly || preparing || busy || Boolean(deadline)}
-            onClick={note}
+            onClick={showSummary}
           >
-            Notes
+            Summary
           </button>
           <button
             className="button primary"
@@ -190,36 +194,24 @@ export function LessonView({
               preparing ||
               busy ||
               Boolean(deadline) ||
+              segment.quizAvailable === false ||
               !state.watched.includes(segmentKey)
             }
             onClick={quiz}
           >
             Quiz
           </button>
-          {position === lesson.segments.length - 1 && done(state, lesson) && (
-            <button
-              className="button outline"
-              disabled={busy}
-              onClick={assignment}
-            >
-              Assignment
-            </button>
-          )}
         </div>
-        {mode === "notes" && (
+        {segment.quizAvailable === false && (
+          <p>
+            This segment has too little study content for a quiz. Finish
+            playback to continue.
+          </p>
+        )}
+        {mode === "summary" && (
           <div className="page-stack">
-            <h3>Segment notes</h3>
-            <ul className="content-list">
-              {summary.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ul>
-            <button
-              className="button outline justify-self-start"
-              onClick={() => downloadDoc(segment.title, summary)}
-            >
-              <Download size={15} /> Download DOCX
-            </button>
+            <h3>Segment summary</h3>
+            <p>{summary}</p>
           </div>
         )}
         {mode === "quiz" && (
@@ -244,10 +236,8 @@ export function LessonView({
                       type="radio"
                       name={"question" + i}
                       checked={answers[i] === index}
-                      disabled={result !== null}
-                      onChange={() =>
-                        setAnswers((a) => Object.assign([...a], { [i]: index }))
-                      }
+                      disabled={result !== null || submitting}
+                      onChange={() => chooseAnswer(i, index)}
                     />
                     {option}
                   </label>
@@ -256,12 +246,24 @@ export function LessonView({
               </fieldset>
             ))}
             {result === null ? (
-              <button className="button primary">Submit quiz</button>
+              <button className="button primary" disabled={submitting}>
+                Submit quiz
+              </button>
             ) : (
               <div className="controls">
                 <b>
                   Score {result} / {questions.length}
                 </b>
+                {session?.role === "student" &&
+                  result / questions.length >= 0.5 && (
+                    <button
+                      type="button"
+                      className="button outline"
+                      onClick={() => navigate("feedback")}
+                    >
+                      Rate Your Tutor
+                    </button>
+                  )}
                 {position < unlocked && (
                   <button
                     type="button"

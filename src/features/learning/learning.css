@@ -1,0 +1,140 @@
+.learn-form,
+.learn-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.85rem;
+  align-items: end;
+}
+.learn-form label,
+.learn-page > section label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.learn-form :is(input:not([type="checkbox"]), select, textarea),
+.learn-page
+  :is(select, textarea, input:not([type="checkbox"], [type="radio"])) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffaf0;
+  color: var(--ink);
+  font: inherit;
+}
+.learn-form fieldset,
+.learn-answers {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.65rem;
+}
+.learn-wide {
+  grid-column: 1/-1;
+}
+.learn-page .learn-checks,
+.learn-checks label,
+.learn-answers label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.learn-checks {
+  gap: 0.6rem 1rem;
+}
+.learn-controls,
+.learn-navigator {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.learn-metrics {
+  margin: 0;
+  align-items: stretch;
+}
+.learn-metrics > div {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.65rem;
+  background: #fffaf0;
+  overflow-wrap: anywhere;
+}
+.learn-metrics dt {
+  font-size: 0.88rem;
+  color: #6a5146;
+}
+.learn-metrics dd {
+  font-weight: 750;
+  font-size: 1.24rem;
+  margin: 0.25rem 0;
+  color: var(--terracotta-dark);
+}
+.learn-list {
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+}
+.learn-list > li {
+  border-top: 1px solid var(--line);
+  padding: 0.7rem 0;
+  overflow-wrap: anywhere;
+}
+.learn-list > li > :is(p, div, details, form) {
+  margin: 0.35rem 0;
+}
+.learn-error {
+  padding: 0.7rem;
+  border-inline-start: 4px solid var(--terracotta);
+  background: #faeddc;
+}
+.learn-page progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--terracotta);
+}
+.learn-trend {
+  height: 5.25rem;
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+.learn-trend > div {
+  flex: 1;
+  max-width: 2rem;
+  display: flex;
+  align-items: end;
+  background: #f4e6d1;
+  border-radius: 5px;
+}
+.learn-trend span {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  background: var(--terracotta);
+  border-radius: 5px;
+}
+.learn-table {
+  overflow: auto;
+}
+.learn-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.learn-table :is(td, th) {
+  text-align: left;
+  padding: 0.4rem 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+.learn-answers label {
+  min-height: 2.5rem;
+  padding: 0.4rem;
+}
+.learn-prompt {
+  font-size: 1.12rem;
+  overflow-wrap: anywhere;
+}

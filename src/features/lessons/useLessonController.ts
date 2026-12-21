@@ -1,4 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  type Attempt as VerifiedAttempt,
+  learn,
+} from "../learning/learning.model";
 import { api } from "../../shared/api";
 import type { Props } from "../../app/page-props";
 import type { Lesson, Question } from "./lesson.model";
@@ -9,10 +13,9 @@ export function useLessonController({
   lesson,
   state,
   change,
-  navigate,
   session,
   notice,
-}: Pick<Props, "state" | "change" | "navigate" | "session" | "notice"> & {
+}: Pick<Props, "state" | "change" | "session" | "notice"> & {
   lesson: Lesson;
 }) {
   const first = lesson.segments.findIndex(
@@ -29,7 +32,9 @@ export function useLessonController({
       : unlocked,
   );
   const [mode, setMode] = useState(""),
-    [summary, setSummary] = useState<string[]>([]),
+    [summary, setSummary] = useState(""),
+    [verified, setVerified] = useState<VerifiedAttempt>(),
+    [submitting, setSubmitting] = useState(false),
     [questions, setQuestions] = useState<Question[]>([]),
     [answers, setAnswers] = useState<number[]>([]),
     [deadline, setDeadline] = useState(0),
@@ -49,13 +54,58 @@ export function useLessonController({
     (segment.end === undefined || resumeTime < segment.end)
       ? resumeTime
       : segmentStart;
-  const generated = state.summaries?.[segmentKey];
   const transcript = segment.transcript || transcripts[segmentKey];
   const linkOnly = Boolean(segment.youtubeId && !transcript);
   const preparing =
     segment.preparation === "queued" || segment.preparation === "processing";
-  const videoOnlyCompletion = linkOnly && !preparing;
-  const studyInput = { transcript, lessonId: lesson.id, segment: position };
+  const videoOnlyCompletion =
+    (linkOnly || segment.quizAvailable === false) && !preparing;
+  const studyInput = {
+    transcript,
+    lessonId: lesson.id,
+    segment: position,
+    title: segment.title,
+  };
+  const playback = useRef<{ key: string; time: number; at: number }>({
+    key: "",
+    time: 0,
+    at: 0,
+  });
+  const savePosition = (value: number) => {
+    if (
+      !Number.isFinite(value) ||
+      value < segmentStart ||
+      value > 86400 ||
+      (segment.end !== undefined && value >= segment.end)
+    )
+      return;
+    const time = Math.floor(value),
+      at = Date.now(),
+      previous = playback.current;
+    if (previous.key === segmentKey && at - previous.at < 5000) return;
+    const delta = previous.key === segmentKey ? time - previous.time : 0;
+    const seconds =
+      delta > 0 &&
+      delta <= (at - previous.at) / 1000 + 2 &&
+      at - previous.at < 15000
+        ? delta
+        : 0;
+    playback.current = { key: segmentKey, time, at };
+    change((current) => ({
+      ...current,
+      lessonPositions: {
+        ...current.lessonPositions,
+        [segmentKey]: {
+          time,
+          at,
+          seconds: Math.min(
+            43200,
+            (current.lessonPositions?.[segmentKey]?.seconds ?? 0) + seconds,
+          ),
+        },
+      },
+    }));
+  };
   const transcribe = async () => {
     if (!session) return;
     setBusy(true);
@@ -118,16 +168,53 @@ export function useLessonController({
     videoOnlyCompletion,
   ]);
 
-  const submit = () => {
-    const picked = questions.map((_, i) => answers[i] ?? -1);
-    const score = questions.filter((q, i) => q.correct === picked[i]).length;
+  const submit = async () => {
+    if (submitting || result !== null) return;
+    let reviewed = questions;
+    let picked = questions.map((_, i) => answers[i] ?? -1);
+    let score = questions.filter((q, i) => q.correct === picked[i]).length;
+    let completedAt = new Date().toISOString();
+    if (session && verified) {
+      setSubmitting(true);
+      try {
+        const response = await learn<VerifiedAttempt>(
+          session.token,
+          "/attempts/" + verified.id + "/submit",
+          {
+            answers: Object.fromEntries(
+              questions.map((q, i) => [i, q.options[picked[i]] ?? ""]),
+            ),
+          },
+        );
+        reviewed = response.paper.map((q) => ({
+          prompt: q.prompt,
+          options: q.options,
+          correct: q.options.indexOf(q.accepted?.[0] ?? ""),
+          explanation: q.explanation ?? "",
+          timestamp: q.timestamp ?? segmentStart,
+        }));
+        picked = reviewed.map((q, i) =>
+          q.options.indexOf(response.answers[i] ?? ""),
+        );
+        score = response.result?.score ?? 0;
+        completedAt = response.resultAt ?? completedAt;
+        setQuestions(reviewed);
+        setAnswers(picked);
+      } catch {
+        setDeadline(0);
+        notice("The quiz could not be submitted. Try submitting again.");
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
     const attempt = {
       lesson: lesson.id,
       segment: position,
       answers: picked,
       score,
-      questions,
-      completedAt: new Date().toISOString(),
+      questions: reviewed,
+      completedAt,
     };
     change((s) => ({
       ...s,
@@ -151,27 +238,29 @@ export function useLessonController({
     return () => clearInterval(timer);
   }, [deadline]);
   useEffect(() => {
-    if (deadline && now >= deadline) submit();
+    if (deadline && now >= deadline) void submit();
   }, [now, deadline]);
-  const note = async () => {
+  const showSummary = async () => {
     setBusy(true);
     try {
-      const paragraphs =
-        generated ??
-        (session
-          ? await api<string[]>("/study/notes", studyInput, session.token)
-          : segment.transcript
-              .match(/[^.!?]+[.!?]*/g)
-              ?.map((text) => text.trim()) || []);
-      if (!paragraphs.length) throw Error();
-      change((s) => ({
-        ...s,
-        summaries: { ...s.summaries, [segmentKey]: paragraphs },
-      }));
-      setSummary(paragraphs);
-      setMode("notes");
+      const overview = session
+        ? (
+            await api<{ text: string }>(
+              "/study/summary",
+              studyInput,
+              session.token,
+            )
+          ).text
+        : segment.transcript
+            .match(/[^.!?]+[.!?]*/g)
+            ?.slice(0, 2)
+            .join(" ")
+            .trim();
+      if (!overview) throw Error();
+      setSummary(overview);
+      setMode("summary");
     } catch {
-      notice("Notes are unavailable. Check the transcript or AI service.");
+      notice("Summary is unavailable. Check the transcript or AI service.");
     } finally {
       setBusy(false);
     }
@@ -179,58 +268,41 @@ export function useLessonController({
   const quiz = async () => {
     setBusy(true);
     try {
-      const next = session
-        ? await api<Question[]>("/study/quiz", studyInput, session.token)
+      const server = session
+        ? await learn<VerifiedAttempt>(
+            session.token,
+            "/courses/" + lesson.id + "/quiz/" + position,
+            {},
+          )
+        : undefined;
+      const next = server
+        ? server.paper.map((item) => ({
+            prompt: item.prompt,
+            options: item.options,
+            correct: -1,
+            explanation: "",
+            timestamp: segmentStart,
+          }))
         : quizFor(segment);
+      setVerified(server);
+      if (!next.length) {
+        notice("This segment has too little study content for a quiz.");
+        return;
+      }
       setQuestions(next);
-      setAnswers([]);
+      setAnswers(
+        server
+          ? next.map((item, i) => item.options.indexOf(server.answers[i] ?? ""))
+          : [],
+      );
       setResult(null);
       setNow(Date.now());
-      setDeadline(Date.now() + 120000);
+      setDeadline(
+        server?.deadline ? Date.parse(server.deadline) : Date.now() + 120000,
+      );
       setMode("quiz");
     } catch {
       notice("Quiz generation failed. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const assignment = async () => {
-    setBusy(true);
-    try {
-      const previous = state.assignmentDrafts?.[lesson.id];
-      if (
-        !previous &&
-        session &&
-        lesson.segments.every((item) => !item.youtubeId || item.transcript)
-      ) {
-        const summaries = await Promise.all(
-          lesson.segments.map(
-            (item, index) =>
-              state.summaries?.[lesson.id + ":" + index] ??
-              api<string[]>(
-                "/study/notes",
-                {
-                  transcript: item.transcript,
-                  lessonId: lesson.id,
-                  segment: index,
-                },
-                session.token,
-              ),
-          ),
-        );
-        const prompts = await api<string[]>(
-          "/study/assignment",
-          { transcript: summaries.flat().join("\n") },
-          session.token,
-        );
-        change((s) => ({
-          ...s,
-          assignmentDrafts: { ...s.assignmentDrafts, [lesson.id]: prompts },
-        }));
-      }
-      navigate("assignments");
-    } catch {
-      notice("Assignment generation failed. Try again.");
     } finally {
       setBusy(false);
     }
@@ -243,7 +315,19 @@ export function useLessonController({
 
   const submitQuiz = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    submit();
+    void submit();
+  };
+
+  const chooseAnswer = (index: number, value: number) => {
+    setAnswers((previous) => Object.assign([...previous], { [index]: value }));
+    if (session && verified) {
+      void learn(
+        session.token,
+        "/attempts/" + verified.id,
+        { answers: { [index]: questions[index].options[value] } },
+        "PATCH",
+      ).catch(() => {});
+    }
   };
 
   const advanceSegment = () => {
@@ -260,7 +344,8 @@ export function useLessonController({
     summary,
     questions,
     answers,
-    setAnswers,
+    chooseAnswer,
+    submitting,
     deadline,
     now,
     result,
@@ -277,9 +362,9 @@ export function useLessonController({
     videoOnlyCompletion,
     transcribe,
     markWatched,
-    note,
+    savePosition,
+    showSummary,
     quiz,
-    assignment,
     selectSegment,
     submitQuiz,
     advanceSegment,

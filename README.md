@@ -44,6 +44,16 @@ The server stores the original YouTube link and video ID on the lesson. Segment 
 
 ### Automatic YouTube study materials
 
+Students can open **Read transcript** for the original timestamped captions, **Notes** for short study bullets, and **Summary** for a short overview. The quiz and assignment use the lesson's content. When a segment contains too little study content for a quiz, completing playback lets the student continue. Existing study packs are refreshed from stored transcripts without another caption request.
+
+For link-only publishing without teacher OAuth, [create a TranscriptAPI account](https://transcriptapi.com/signup) and open the [API Keys dashboard](https://transcriptapi.com/dashboard/api-keys). In ShikkhaBridge, sign in as an administrator and open **Moderation → TranscriptAPI settings**. Paste the key and choose **Verify and save key**. ShikkhaBridge verifies it with TranscriptAPI’s video-info endpoint, which uses no transcript credit, then saves the key encrypted in the database. A saved key takes effect immediately.
+
+To enable this form in a self-hosted deployment, set a stable `TRANSCRIPT_API_STORAGE_KEY` on the server using `openssl rand -base64 32`. The `TranscriptApiSetting` entity stores the encrypted key. With `DB_SYNC=false`, provision its table with your normal schema migration process before enabling the form. You can also configure `TRANSCRIPT_API_KEY` in the server environment and recreate the API service. An administrator-saved key takes precedence over the environment key.
+
+Once configured, an approved teacher can publish a YouTube link and segment time ranges. ShikkhaBridge fetches the available captions, uses their timestamps to select the segment text, and prepares notes and a quiz for each segment. It temporarily reuses caption tracks across segments to limit requests. Open **My Published Lessons** to see preparation status and retry older segments. TranscriptAPI uses its own API credits and requires an available caption track, including eligible auto-generated captions. [TranscriptAPI reference](https://transcriptapi.com/docs/api/#youtube-transcript)
+
+Google OAuth is also supported and is tried first when the teacher has an authorized channel.
+
 1. Enable YouTube Data API v3 in [Google Cloud Console](https://console.cloud.google.com/). Configure the OAuth consent screen and add the teacher accounts as test users while the app is in testing.
 2. Create a **Web application** OAuth client. Register `PUBLIC_ORIGIN` plus `/api/youtube/callback` as an authorized redirect URI. Set `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_TOKEN_KEY` in the app environment. Generate the encryption key with `openssl rand -base64 32` and keep it stable.
 3. In **Publish Video Lesson**, the teacher selects **Connect YouTube** and authorizes the channel that manages the videos. Publishing a link then queues its transcript, notes, and quiz automatically. Use **Prepare study materials** or **Retry preparation** to process existing segments. A durable database record tracks each segment and stores completed materials for reuse.
@@ -80,3 +90,45 @@ A signed-in student can start a private conversation with any approved tutor. Th
 The tutor can paste an existing Google Meet link in the chat workspace. The student opens it in a new tab and uses Google's admission controls. Chat and link sharing use the app's own account system.
 
 The Docker Compose setup is for local development. TypeORM schema synchronization is enabled for the initial database. Add schema migrations, operational backups, and your deployment configuration before a production rollout.
+
+## Notes auctions and wallet
+
+Students can open **Notes Auctions**, **My Notes for Sale**, **Notes Requests**, **My Purchases**, and **Wallet** from the sidebar. Admins review listings, payment orders, disputes and withdrawal requests under **Marketplace Moderation**. Under **Request Moderation**, approved teachers can flag important requests, and admins can merge or remove requests. The API checks auction and request deadlines automatically while it is running.
+
+For a classroom demo, set `TRADING_SANDBOX=true` before starting the API against a fresh database. Students can create and confirm test payments in **Wallet**. To try a sale, submit a PDF as a student, approve the listing as an admin, then bid or buy from a different student account. For a demand round, submit and join a request, then claim it as a seller. Once the submission window ends, approved PDFs open for bidding automatically. Admins can adjust the threshold and time windows for a demo.
+
+For live bKash checkout, use a separate database and set `TRADING_SANDBOX=false` before starting the API. Set `PUBLIC_ORIGIN` to the HTTPS app origin and configure the `BKASH_BASE_URL`, `BKASH_APP_KEY`, `BKASH_APP_SECRET`, `BKASH_USERNAME`, and `BKASH_PASSWORD` supplied by bKash. The hosted return endpoint is `/api/trading/callback/:id`; it checks the payment with bKash before crediting the order. The reconciliation job rechecks incomplete orders. Auction bids use wallet funds already held for the bidder. Buy Now and paid tutor consultations also support direct checkout.
+
+Set `TRADING_PAYOUT_KEY` to a stable 32-byte key encoded as 64 hexadecimal characters to enable encrypted payout destinations in live mode. Payouts require admin review and a recorded transfer reference after the merchant completes the transfer. Dispute refunds go to the buyer's wallet. Free tutor bookings and the Google Meet chat workflow remain available. Use `DB_SYNC=true` for the classroom Compose setup, or apply the corresponding schema changes before starting the new API when schema synchronization is disabled.
+
+## Feature 8 — AI flashcard collections on Windows
+
+1. Install Docker Desktop for Windows with its WSL 2 engine, then start Docker Desktop.
+2. Extract the ShikkhaBridge project ZIP. Open PowerShell in the folder containing `compose.yaml`.
+3. Copy the configuration template with `Copy-Item .env.example .env`. Edit the copy with `notepad .env`.
+4. Set unique values for `DB_PASSWORD`, `DB_ROOT_PASSWORD`, and a `JWT_SECRET` of at least 32 characters. For local wallet testing, set `TRADING_SANDBOX=true` before first startup. Set `GEMINI_API_KEY` to a key from Google AI Studio. The default `GEMINI_STUDY_MODEL` is `gemini-2.5-flash`.
+5. Run `docker compose up -d --build`. The default Compose development configuration synchronizes the TypeORM schema and creates the `flashcard_collection` and `flashcard` tables in MySQL. Deployments that disable schema synchronization need to apply the equivalent schema migration before starting the new API.
+6. Open `http://localhost:3000`, create or sign in to a student account, and choose **Flashcards** from the sidebar. Select a lesson or a video segment with a transcript, choose a card count, generate a preview, and save the collection.
+7. Open the collection, flip a card, and mark it **I Know This** or **Need to Review**. Sign out and back in to check the saved progress. Use **Need to Review only** to practice a subset.
+
+To stop the local app while keeping MySQL data, run `docker compose stop`. For startup diagnostics, use `docker compose ps` and `docker compose logs --tail=60 ai api`. After changing the Gemini key, apply it with `docker compose up -d ai`.
+
+The Gemini key belongs in the private `.env` file and is passed only to the FastAPI container. Flashcards require the selected lesson’s transcript. The AI validates that every card has distinct text and a supporting excerpt before returning the preview. Existing missed quiz questions are available under **Review missed quiz questions** on the Flashcards page.
+
+### Feature 8 file changes
+
+| Change | Files |
+| --- | --- |
+| Added student collections and review interface | `src/features/flashcards/FlashcardCollections.tsx`, `CollectionStudy.tsx`, `useCollections.ts`, `flashcards.model.ts`, `flashcards.css` |
+| Added authenticated API and MySQL entities | `server/features/flashcards/flashcards.controller.ts`, `flashcards.service.ts`, `flashcards.module.ts`, `flashcard.model.ts`, `flashcard-source.ts` |
+| Added canonical bundled lesson data | `server/shared/bundled-lessons.ts` |
+| Added Gemini provider and validation route | `ai/shikkha_ai/providers/gemini.py`, `ai/shikkha_ai/flashcards/routes.py`, `ai/shikkha_ai/flashcards/__init__.py` |
+| Updated existing wiring and setup | `src/features/study/Flashcards.tsx`, `src/app/demo-data.ts`, `server/app.module.ts`, `server/features/study/study-client.ts`, `ai/app.py`, `compose.yaml`, `.env.example`, `README.md` |
+
+## Exam simulator and verified learning records
+
+Students can choose syllabus topics from an available course or match topics from pasted text. The exam service saves each paper, its deadline, answers, and grades in MySQL. The server returns answer keys after submission. Signed-in students take server-graded segment quizzes, which feed readiness, the Mistake Notebook, course progress, and star awards. Course trackers distinguish verified quiz completion from playback position, which is used to resume the player.
+
+Approved teachers can open **Class Trackers** to set syllabus weights and quiz deadlines, manage questions, publish a shared mock exam, record attendance, grade submissions, and create class challenges. Students can join a course from **My Progress**. Tutors receive anonymized reviews in **My Feedback** when a student chooses anonymity. Administrators can configure star, badge, leaderboard, and feedback rules under **Learning & Feedback Moderation**.
+
+Weak-topic scores and video links use verified learning records. Optional AI study tips use the configured study-model provider. Google Meet attendance can be recorded by the teacher through the class tracker.
